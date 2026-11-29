@@ -27,9 +27,11 @@ import {
   getRoles,
   grantRole,
   removeCompanyMember,
+  updateCompany,
   type RoleBody,
 } from "../../API/metrology/metrologyApi";
-import type { CompanyDTO, LabCompanyDTO, MetrologyRoleType, RoleDTO } from "../../API/metrology/metrologyTypes";
+import type { CompanyBody, CompanyDTO, LabCompanyDTO, MetrologyRoleType, RoleDTO } from "../../API/metrology/metrologyTypes";
+import { CompanyForm, addressLine } from "./CompanyForm";
 import { invalidateMetrologyProfile, useMetrologyProfile } from "../../API/metrology/useMetrologyProfile";
 import { useBusyAction } from "../../API/useBusyAction";
 import { useI18n } from "../../i18n/I18nContext";
@@ -58,7 +60,9 @@ export function RegistryTab() {
   const [roles, setRoles] = useState<RoleDTO[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  const [companyName, setCompanyName] = useState("");
+  /** L'azienda di cui si sta correggendo l'anagrafica; null = nessuna. */
+  const [editingCompanyId, setEditingCompanyId] = useState<number | null>(null);
+  const [companyFormKey, setCompanyFormKey] = useState(0);
   const [member, setMember] = useState<{ companyId: string; sub: string; name: string; email: string }>({ companyId: "", sub: "", name: "", email: "" });
   const [lab, setLab] = useState({ name: "", body: "", number: "", recognized: false });
   const [role, setRole] = useState<RoleForm>(emptyRole);
@@ -114,6 +118,15 @@ export function RegistryTab() {
       else await grantRole(roleBody());
       stopEditing();
       invalidateMetrologyProfile();
+    });
+
+  /** Se il server rifiuta (una partita IVA che non torna), il modulo resta com'era, da correggere. */
+  const saveCompany = (body: CompanyBody) =>
+    act(async () => {
+      if (editingCompanyId != null) await updateCompany(editingCompanyId, body);
+      else await createCompany(body);
+      setEditingCompanyId(null);
+      setCompanyFormKey((k) => k + 1);
     });
 
   return (
@@ -232,22 +245,36 @@ export function RegistryTab() {
         <BsBuilding className="text-primary" /> {t("registry.companies.title")}
       </h5>
       <p className="small text-muted">{t("registry.companies.help")}</p>
+      <p className="small text-muted">{t("registry.companies.fiscalHelp")}</p>
       {companies.map((c) => (
         <div key={c.id} className="ms-tile rounded shadow-sm border-0 p-3 mb-2">
           <div className="fw-semibold d-flex align-items-center justify-content-between">
             <span>{c.name}</span>
-            {/* Con dei membri non si cancella: il server lo rifiuterebbe comunque. */}
-            <Button
-              size="sm"
-              variant="link"
-              className="text-danger"
-              title={c.members.length > 0 ? t("registry.companies.deleteHint") : t("registry.delete")}
-              disabled={busy || c.members.length > 0}
-              onClick={() => remove(c.name, () => deleteCompany(c.id))}
-            >
-              <BsTrash />
-            </Button>
+            <span>
+              <Button size="sm" variant="link" title={t("registry.edit")} disabled={busy || editingCompanyId === c.id} onClick={() => setEditingCompanyId(c.id)}>
+                <BsPencil />
+              </Button>
+              {/* Con dei membri non si cancella: il server lo rifiuterebbe comunque. */}
+              <Button
+                size="sm"
+                variant="link"
+                className="text-danger"
+                title={c.members.length > 0 ? t("registry.companies.deleteHint") : t("registry.delete")}
+                disabled={busy || c.members.length > 0}
+                onClick={() => remove(c.name, () => deleteCompany(c.id))}
+              >
+                <BsTrash />
+              </Button>
+            </span>
           </div>
+          {editingCompanyId === c.id ? (
+            <div className="my-2">
+              <div className="small text-warning-emphasis mb-1">{t("registry.companies.editing", { name: c.name })}</div>
+              <CompanyForm initial={c} busy={busy} onSubmit={saveCompany} onCancel={() => setEditingCompanyId(null)} />
+            </div>
+          ) : (
+            <CompanySummary company={c} />
+          )}
           <ul className="small mb-1">
             {c.members.map((m) => (
               <li key={m.userSub}>
@@ -262,17 +289,11 @@ export function RegistryTab() {
           </ul>
         </div>
       ))}
-      <Row className="g-2 align-items-end mb-2">
-        <Col md={4}>
-          <Form.Label className="small">{t("registry.companies.new")}</Form.Label>
-          <Form.Control size="sm" value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
-        </Col>
-        <Col md={2}>
-          <Button size="sm" disabled={busy || !companyName.trim()} onClick={() => act(() => createCompany(companyName.trim()).then(() => setCompanyName("")))}>
-            {t("registry.add")}
-          </Button>
-        </Col>
-      </Row>
+      <div className="ms-tile rounded shadow-sm border-0 p-3 mb-2">
+        <div className="fw-semibold small mb-1">{t("registry.companies.new")}</div>
+        {/* La chiave cambia a ogni azienda creata: il modulo torna vuoto. */}
+        <CompanyForm key={companyFormKey} busy={busy} onSubmit={saveCompany} />
+      </div>
       <Row className="g-2 align-items-end mb-5">
         <Col md={3}>
           <Form.Label className="small">{t("registry.companies.addMember")}</Form.Label>
@@ -378,5 +399,25 @@ export function RegistryTab() {
         </Col>
       </Row>
     </section>
+  );
+}
+
+/** Ragione sociale, dati fiscali e sede legale in due righe; se mancano, lo dice. */
+function CompanySummary({ company: c }: { company: CompanyDTO }) {
+  const { t } = useI18n();
+  const fiscal = [
+    c.legalName,
+    c.vatNumber && t("registry.companies.vatShort", { value: c.vatNumber }),
+    c.fiscalCode && c.fiscalCode !== c.vatNumber && t("registry.companies.cfShort", { value: c.fiscalCode }),
+    c.pec && t("registry.companies.pecShort", { value: c.pec }),
+    c.sdiCode && t("registry.companies.sdiShort", { value: c.sdiCode }),
+  ].filter(Boolean);
+  const address = addressLine(c);
+  if (fiscal.length === 0 && !address) return <div className="small text-warning-emphasis mb-1">{t("registry.companies.noFiscal")}</div>;
+  return (
+    <div className="small text-muted mb-1">
+      {fiscal.length > 0 && <div>{fiscal.join(" · ")}</div>}
+      {address && <div>{address}</div>}
+    </div>
   );
 }

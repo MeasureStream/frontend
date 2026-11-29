@@ -9,6 +9,7 @@ import type {
   ActionOutcome,
   CertificateDataRequest,
   CertificateDetailDTO,
+  CompanyBody,
   CompanyDTO,
   ItemDTO,
   LabCompanyDTO,
@@ -153,7 +154,11 @@ export const documentUrl = (id: number) => `${METROLOGY}/documents/${id}`;
 
 export const getCompanies = () => request<CompanyDTO[]>(`${METROLOGY}/companies`);
 
-export const createCompany = (name: string) => request<CompanyDTO>(`${METROLOGY}/companies`, json("POST", { name }));
+export const createCompany = (company: CompanyBody) => request<CompanyDTO>(`${METROLOGY}/companies`, json("POST", company));
+
+/** Corregge l'anagrafica: i certificati già emessi tengono la copia del giorno dell'emissione. */
+export const updateCompany = (id: number, company: CompanyBody) =>
+  request<CompanyDTO>(`${METROLOGY}/companies/${id}`, json("PUT", company));
 
 export const addCompanyMember = (companyId: number, member: { userSub: string; displayName?: string; email?: string }) =>
   request<CompanyDTO>(`${METROLOGY}/companies/${companyId}/members`, json("POST", member));

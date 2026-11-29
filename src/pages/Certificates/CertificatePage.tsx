@@ -40,6 +40,7 @@ import type {
 import { useMetrologyProfile } from "../../API/metrology/useMetrologyProfile";
 import { useI18n } from "../../i18n/I18nContext";
 import type { TranslationKey } from "../../i18n/translations";
+import { CustomerSnapshotCard } from "./CustomerSnapshotCard";
 
 /** Le formule dei modelli della pipeline, nel dominio grezzo (LSB). */
 const MODEL_FORMULAS: Record<string, string> = {
@@ -424,6 +425,8 @@ function CertificateDetail({ id }: { id: number }) {
         </Col>
 
         <Col xl={7}>
+          {/* Fuori dal modulo: il cliente non si trascrive, si copia dall'anagrafica. */}
+          <CustomerSnapshotCard certificate={certificate} />
           <fieldset disabled={!editable || busy}>
             <div className="ms-tile rounded shadow-sm border-0 p-4 mb-3">
               <h6 className="fw-bold text-uppercase text-muted small">{t("certPage.section.identity")}</h6>
