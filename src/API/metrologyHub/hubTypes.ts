@@ -108,8 +108,10 @@ export interface HubQueue {
 export interface HubLab {
   name: string;
   legalName: string;
+  /** Ente e numero di accreditamento; stringa vuota se l'anagrafica non li ha. */
   accreditation: string;
-  accreditationValidUntil: string;
+  /** Scadenza dell'accreditamento; null se l'anagrafica non la ha. */
+  accreditationValidUntil: string | null;
 }
 
 /** Giudizio complessivo mostrato nella pillola accanto al nome. */

@@ -1,5 +1,5 @@
 /**
- * Intestazione della sezione Documentazione.
+ * Intestazione della sezione TIC (testing, inspection and certification).
  *
  * UN SOLO GUSCIO CON TRE SLOT, il cui contenuto dipende dal ruolo:
  *   1. identità   — cliente: azienda e stato dei suoi sensori
@@ -14,7 +14,7 @@
  */
 import { Badge, Button, Dropdown } from "react-bootstrap";
 import { BsCalendarCheck } from "react-icons/bs";
-import type { HubSummaryDTO } from "../../API/metrologyHub/hubTypes";
+import type { HubLab, HubSummaryDTO } from "../../API/metrologyHub/hubTypes";
 import type { HubClient } from "../../API/metrologyHub/hubApi";
 import { useI18n } from "../../i18n/I18nContext";
 import { CoverageRing } from "./CoverageRing";
@@ -58,7 +58,22 @@ export function HubHeader({
   const isConform = summary.verdict === "CONFORM";
 
   const selectedClientName = clients.find((c) => c.id === selectedClientId)?.name ?? t("hub.allClients");
-  const formatDate = (iso: string) => new Date(iso).toLocaleDateString(locale);
+  /** Una data assente o illeggibile resta assente: `new Date(null)` sarebbe il 1° gennaio 1970. */
+  const formatDate = (iso?: string | null) => {
+    if (!iso) return null;
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString(locale);
+  };
+
+  /** L'identità del laboratorio con i soli dati presenti in Anagrafiche. */
+  const labIdentity = (l: HubLab) => {
+    const until = formatDate(l.accreditationValidUntil);
+    const parts = [l.legalName];
+    if (l.accreditation) parts.push(t("hub.labAccreditation", { accreditation: l.accreditation }));
+    if (until) parts.push(t("hub.labValidUntil", { date: until }));
+    if (!l.accreditation && !until) parts.push(t("hub.labNoAccreditation"));
+    return parts.join(" · ");
+  };
 
   return (
     <div className="d-flex justify-content-between align-items-end gap-3 flex-wrap px-2">
@@ -69,7 +84,7 @@ export function HubHeader({
             {isAdmin ? lab?.name : summary.scope.clientName}
           </h2>
           {isAdmin && lab ? (
-            <Badge bg="primary-subtle" className="text-primary font-monospace">{lab.accreditation}</Badge>
+            lab.accreditation && <Badge bg="primary-subtle" className="text-primary font-monospace">{lab.accreditation}</Badge>
           ) : (
             <span className={`ms-pill ${isConform ? "ms-pill-applied" : "ms-pill-divergent"}`}>
               {isConform ? t("hub.verdict.conform") : t("hub.verdict.action")}
@@ -117,13 +132,7 @@ export function HubHeader({
         </div>
 
         <small className="text-muted font-monospace">
-          {isAdmin && lab
-            ? t("hub.labIdentity", {
-                legalName: lab.legalName,
-                accreditation: lab.accreditation,
-                date: formatDate(lab.accreditationValidUntil),
-              })
-            : t("hub.sensorsInScope", { count: coverage.sensorsInScope })}
+          {isAdmin && lab ? labIdentity(lab) : t("hub.sensorsInScope", { count: coverage.sensorsInScope })}
         </small>
       </div>
 
@@ -156,7 +165,7 @@ export function HubHeader({
                segnare in agenda, non un totale. */
             detail={
               expiry.nextExpiration
-                ? t("hub.metric.nextExpiration", { date: formatDate(expiry.nextExpiration) })
+                ? t("hub.metric.nextExpiration", { date: formatDate(expiry.nextExpiration) ?? "—" })
                 : t("hub.metric.expiredDetail", { count: expiry.expiredCount })
             }
           />
@@ -179,7 +188,7 @@ export function HubHeader({
             detail={
               progress.oldestSince
                 ? t("hub.metric.sinceDays", {
-                    date: formatDate(progress.oldestSince),
+                    date: formatDate(progress.oldestSince) ?? "—",
                     days: Math.max(0, Math.round((Date.now() - new Date(progress.oldestSince).getTime()) / 86400000)),
                   })
                 : undefined

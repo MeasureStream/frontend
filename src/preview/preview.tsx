@@ -314,10 +314,26 @@ const MOCK_CHECKS = [
 /* La scheda Anagrafiche dell'Hub: aziende con i membri e la loro email, laboratori, ruoli. */
 const MOCK_COMPANIES = [
   {
-    id: 1, name: "Surgelati Esempio S.p.A.",
+    id: 1, name: "Surgelati Esempio", legalName: "Surgelati Esempio S.p.A.", vatNumber: "12345678903", fiscalCode: "12345678903",
+    address: "Via dell'Esempio 1", postalCode: "10121", city: "Torino", province: "TO", country: "IT", pec: "surgelati@pec.example.it", sdiCode: "ABC1234",
     members: [{ userSub: "0b5e7c2a-1111-4222-8333-444455556666", displayName: "Responsabile qualità", email: "qualita@example.com", addedAt: hoursAgo(500) }],
   },
+  /* Un'azienda creata con il solo nome, come prima dei dati fiscali: la scheda lo segnala. */
+  { id: 2, name: "Cliente senza anagrafica", members: [] },
 ];
+/* Un certificato esterno verificato, con il cliente copiato all'emissione. */
+const MOCK_CERTIFICATE = {
+  id: 9, kind: "EXTERNAL", subjectType: "ITEM", subjectId: 7, subjectLabel: "0x00010001 · 4 · TemperatureSensorNTC", muExtendedId: 65537, sensorIndex: 4,
+  number: "LAT-123/2026", revision: 1, issuer: "Laboratorio Esterno S.r.l.", issuerAccreditation: "ACCREDIA LAT n. 123",
+  calibrationDate: "2026-11-10", issueDate: "2026-11-12", validUntil: hoursAgo(-24 * 340), status: "VERIFIED", source: "PDF_MANUAL",
+  conformity: "CONFORM", createdBy: "anna", createdAt: hoursAgo(72), enteredBy: "anna", enteredAt: hoursAgo(70), verifiedBy: "bruno", verifiedAt: hoursAgo(48),
+  points: [], actions: { allowed: [], blocked: {} },
+  customer: {
+    source: "COMPANY", companyId: 1, name: "Surgelati Esempio", legalName: "Surgelati Esempio S.p.A.", vatNumber: "12345678903", fiscalCode: "12345678903",
+    address: "Via dell'Esempio 1", postalCode: "10121", city: "Torino", province: "TO", country: "IT", pec: "surgelati@pec.example.it", sdiCode: "ABC1234",
+    capturedAt: hoursAgo(48),
+  },
+};
 const MOCK_LABS = [
   { id: 1, name: "Laboratorio interno", internal: true, recognized: true },
   { id: 2, name: "Laboratorio Esterno S.r.l.", accreditationBody: "ACCREDIA", accreditationNumber: "LAT n. 123", internal: false, recognized: false },
@@ -326,8 +342,28 @@ const MOCK_ROLES = [
   { id: 1, userSub: "5ab1e2c3-0000-4000-8000-000000000001", displayName: "Tecnico interno", role: "TECHNICIAN", validFrom: "2026-01-01", validTo: null, labCompanyId: null, grantedBy: "admin", activeToday: true },
   { id: 2, userSub: "5ab1e2c3-0000-4000-8000-000000000002", displayName: "Tecnico del laboratorio esterno", role: "TECHNICIAN", validFrom: "2026-06-01", validTo: null, labCompanyId: 2, grantedBy: "admin", activeToday: true },
 ];
+/* L'amministratore con la modalità rodaggio accesa: l'anteprima mostra i pulsanti per correggere ed eliminare. */
+const MOCK_PROFILE = {
+  sub: "admin", username: "admin", displayName: "Amministratore", admin: true, lab: false, roles: [],
+  canEnterCertificates: true, canApprove: true, canOpenSessions: true, signingAvailable: false, signingDevOnly: false, runIn: true,
+};
+/* Un campione in servizio e uno creato per prova, senza certificato. */
+const MOCK_REFERENCES = [
+  {
+    id: 1, name: "Fluke 9142", manufacturer: "Fluke / Hart Scientific", model: "9142", serialNumber: "B12345", modelTemplateId: 301, modelTemplateMajor: 1,
+    status: "IN_SERVICE", location: "Laboratorio", currentCertificateId: 5, currentCertificateNumber: "LAT-042-2025-0318", certificateIssuer: "LAT 042",
+    validUntil: hoursAgo(-24 * 90), usable: true, unusableReason: null,
+  },
+  {
+    id: 2, name: "Prova", serialNumber: "a", modelTemplateId: 301, modelTemplateMajor: 1, status: "IN_SERVICE",
+    usable: false, unusableReason: "Il campione non ha un certificato in vigore",
+  },
+];
 const METROLOGY_MOCKS: [RegExp, unknown][] = [
+  [/\/API\/metrology\/me$/, MOCK_PROFILE],
+  [/\/API\/metrology\/references$/, MOCK_REFERENCES],
   [/\/API\/metrology\/companies$/, MOCK_COMPANIES],
+  [/\/API\/metrology\/certificates\/\d+$/, MOCK_CERTIFICATE],
   [/\/API\/metrology\/labs$/, MOCK_LABS],
   [/\/API\/metrology\/roles$/, MOCK_ROLES],
   [/\/API\/metrology\/control-points\/1\/excursions/, MOCK_EXCURSIONS],

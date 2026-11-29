@@ -25,6 +25,11 @@ export interface MetrologyProfileDTO {
   signingAvailable: boolean;
   /** Vero se la chiave di firma è quella di sviluppo: va detto accanto a ogni firma. */
   signingDevOnly: boolean;
+  /**
+   * Modalità rodaggio (METROLOGY_RUN_IN): l'amministratore può correggere e cancellare ciò che
+   * in esercizio resta immutabile. Assente sui server precedenti: vale come spenta.
+   */
+  runIn?: boolean;
 }
 
 export type ItemStatus = "IN_SERVICE" | "REPLACED" | "RETIRED";
@@ -189,6 +194,29 @@ export interface CertificateDetailDTO {
   invalidationReason?: string | null;
   points: PointDTO[];
   actions: { allowed: CertificateAction[]; blocked: Partial<Record<CertificateAction, string>> };
+  /** Il cliente copiato all'emissione: non segue le modifiche dell'anagrafica. */
+  customer?: CustomerSnapshotDTO | null;
+}
+
+/**
+ * Il cliente com'era quando il certificato è stato emesso. `COMPANY` per un'azienda cliente,
+ * `LAB` per il certificato di un nostro campione (il cliente siamo noi).
+ */
+export interface CustomerSnapshotDTO {
+  source: "COMPANY" | "LAB";
+  companyId?: number | null;
+  name: string;
+  legalName?: string | null;
+  vatNumber?: string | null;
+  fiscalCode?: string | null;
+  address?: string | null;
+  postalCode?: string | null;
+  city?: string | null;
+  province?: string | null;
+  country?: string | null;
+  pec?: string | null;
+  sdiCode?: string | null;
+  capturedAt: string;
 }
 
 /** Il corpo di `PUT /API/dcc/external/{id}/data`. */
@@ -232,16 +260,28 @@ export interface MemberDTO {
   addedAt: string;
 }
 
+/**
+ * Un'azienda cliente. `name` è come la si chiama nell'interfaccia, `legalName` la ragione
+ * sociale dei certificati; indirizzo, CAP, città, provincia e paese sono la sede legale.
+ */
 export interface CompanyDTO {
   id: number;
   name: string;
+  legalName?: string | null;
   address?: string | null;
   city?: string | null;
   postalCode?: string | null;
+  province?: string | null;
   country?: string | null;
   vatNumber?: string | null;
+  fiscalCode?: string | null;
+  pec?: string | null;
+  sdiCode?: string | null;
   members: MemberDTO[];
 }
+
+/** Il corpo di `POST` e `PUT /API/metrology/companies`: i campi dell'azienda senza i membri. */
+export type CompanyBody = Omit<CompanyDTO, "id" | "members">;
 
 export interface RoleDTO {
   id: number;
