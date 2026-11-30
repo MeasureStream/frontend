@@ -135,7 +135,7 @@ export const verifyExternal = (id: number) =>
 export const rejectExternal = (id: number, reason: string) =>
   request<CertificateDetailDTO>(`${DCC}/external/${id}/reject`, json("POST", { reason }));
 
-export const certificateTransition = (id: number, action: "approve" | "sign" | "effective") =>
+export const certificateTransition = (id: number, action: "approve-sign" | "effective") =>
   request<CertificateDetailDTO>(`${METROLOGY}/certificates/${id}/${action}`, { method: "POST" });
 
 export const invalidateCertificate = (id: number, reason: string) =>
@@ -144,7 +144,7 @@ export const invalidateCertificate = (id: number, reason: string) =>
 export const reviseCertificate = (id: number, reason: string) =>
   request<CertificateDetailDTO>(`${METROLOGY}/certificates/${id}/revise`, json("POST", { reason }));
 
-export const bulkCertificateAction = (action: "approve" | "sign" | "effective" | "invalidate", ids: number[], reason?: string) =>
+export const bulkCertificateAction = (action: "approve-sign" | "effective" | "invalidate", ids: number[], reason?: string) =>
   request<ActionOutcome[]>(`${DCC}/certificates/${action}`, json("POST", { ids, reason }));
 
 /** L'indirizzo da cui scaricare un documento: il browser porta il cookie di sessione. */

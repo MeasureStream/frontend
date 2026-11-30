@@ -334,6 +334,19 @@ const MOCK_CERTIFICATE = {
     capturedAt: hoursAgo(48),
   },
 };
+/* Una bozza interna pronta per «Approva e firma» (/certificati/11), e lo stesso certificato dopo
+   (/certificati/12): approvato e firmato nello stesso istante, una sola riga nella cronologia. */
+const MOCK_INTERNAL_DRAFT = {
+  id: 11, kind: "INTERNAL", subjectType: "ITEM", subjectId: 7, subjectLabel: "0x00010001 · 4 · TemperatureSensorNTC", muExtendedId: 65537, sensorIndex: 4,
+  number: "LAB-2026-0007", revision: 0, issuer: "Laboratorio interno", calibrationDate: "2026-11-20", issueDate: "2026-11-21",
+  validUntil: hoursAgo(-24 * 355), status: "DRAFT", source: "ENGINE", conformity: "CONFORM", createdBy: "anna", createdAt: hoursAgo(20),
+  points: [], actions: { allowed: ["APPROVE_SIGN", "INVALIDATE"], blocked: {} }, customer: MOCK_CERTIFICATE.customer,
+};
+const SIGNED_AT = hoursAgo(2);
+const MOCK_INTERNAL_SIGNED = {
+  ...MOCK_INTERNAL_DRAFT, id: 12, status: "SIGNED", approvedBy: "bruno", approvedAt: SIGNED_AT, signedAt: SIGNED_AT,
+  actions: { allowed: ["EFFECTIVE", "INVALIDATE"], blocked: {} },
+};
 const MOCK_LABS = [
   { id: 1, name: "Laboratorio interno", internal: true, recognized: true },
   { id: 2, name: "Laboratorio Esterno S.r.l.", accreditationBody: "ACCREDIA", accreditationNumber: "LAT n. 123", internal: false, recognized: false },
@@ -363,6 +376,8 @@ const METROLOGY_MOCKS: [RegExp, unknown][] = [
   [/\/API\/metrology\/me$/, MOCK_PROFILE],
   [/\/API\/metrology\/references$/, MOCK_REFERENCES],
   [/\/API\/metrology\/companies$/, MOCK_COMPANIES],
+  [/\/API\/metrology\/certificates\/11$/, MOCK_INTERNAL_DRAFT],
+  [/\/API\/metrology\/certificates\/12$/, MOCK_INTERNAL_SIGNED],
   [/\/API\/metrology\/certificates\/\d+$/, MOCK_CERTIFICATE],
   [/\/API\/metrology\/labs$/, MOCK_LABS],
   [/\/API\/metrology\/roles$/, MOCK_ROLES],

@@ -340,8 +340,12 @@ function CertificateDetail({ id }: { id: number }) {
           if (reason) run(() => rejectExternal(id, reason), "certPage.rejected");
         },
       },
-      { action: "APPROVE", label: "certPage.action.approve", variant: "success", onClick: () => run(() => certificateTransition(id, "approve"), "certPage.approved") },
-      { action: "SIGN", label: "certPage.action.sign", variant: "success", onClick: () => run(() => certificateTransition(id, "sign"), "certPage.signed") },
+      {
+        action: "APPROVE_SIGN",
+        label: "certPage.action.approveSign",
+        variant: "success",
+        onClick: () => run(() => certificateTransition(id, "approve-sign"), "certPage.approvedSigned"),
+      },
       { action: "EFFECTIVE", label: "certPage.action.effective", variant: "success", onClick: () => run(() => certificateTransition(id, "effective"), "certPage.effective") },
       {
         action: "REVISE",
@@ -375,12 +379,19 @@ function CertificateDetail({ id }: { id: number }) {
   }
 
   const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString(locale) : null);
+  /* Approvato e firmato nello stesso istante: e' il passo unico di oggi. Due istanti diversi
+     vengono dal flusso in due passi di prima, e restano due righe. */
+  const approvedAndSigned = !!certificate.signedAt && certificate.signedAt === certificate.approvedAt;
   const timeline: [TranslationKey, string | null | undefined, string | null][] = [
     ["certPage.timeline.created", certificate.createdBy, when(certificate.createdAt)],
     ["certPage.timeline.entered", certificate.enteredBy, when(certificate.enteredAt)],
     ["certPage.timeline.verified", certificate.verifiedBy, when(certificate.verifiedAt)],
-    ["certPage.timeline.approved", certificate.approvedBy, when(certificate.approvedAt)],
-    ["certPage.timeline.signed", null, when(certificate.signedAt)],
+    ...(approvedAndSigned
+      ? ([["certPage.timeline.approvedSigned", certificate.approvedBy, when(certificate.signedAt)]] as [TranslationKey, string | null | undefined, string | null][])
+      : ([
+          ["certPage.timeline.approved", certificate.approvedBy, when(certificate.approvedAt)],
+          ["certPage.timeline.signed", null, when(certificate.signedAt)],
+        ] as [TranslationKey, string | null | undefined, string | null][])),
     ["certPage.timeline.effective", null, when(certificate.effectiveFrom)],
     ["certPage.timeline.invalidated", certificate.invalidatedBy, when(certificate.invalidatedAt)],
   ];

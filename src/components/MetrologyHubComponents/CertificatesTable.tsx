@@ -30,7 +30,7 @@ const STATUS_PILL: Record<CertificateDTO["status"], string> = {
 };
 
 /** Azione primaria della riga: una sola, decisa dallo stato. */
-export type PrimaryAction = "sign" | "makeEffective" | "verify" | "manage";
+export type PrimaryAction = "approveSign" | "makeEffective" | "verify" | "manage";
 
 interface PrimaryActionDef {
   action: PrimaryAction;
@@ -50,8 +50,10 @@ export function primaryActionFor(row: CertificateDTO, isAdmin: boolean): Primary
   if (row.conformity === "nonConform" && (row.status === "effective" || row.status === "signed")) {
     return { action: "manage", labelKey: "cert.action.manage", variant: "outline-danger" };
   }
+  /* Un approvato del flusso in due passi di prima: si approva e firma in un passo, come una bozza.
+     Una bozza invece si apre, perche' chi approva e firma deve prima guardarla. */
   if (isAdmin && row.status === "approved") {
-    return { action: "sign", labelKey: "cert.action.sign", variant: "success" };
+    return { action: "approveSign", labelKey: "cert.action.approveSign", variant: "success" };
   }
   if (isAdmin && row.status === "draft") {
     return { action: "manage", labelKey: "cert.action.open", variant: "outline-primary" };

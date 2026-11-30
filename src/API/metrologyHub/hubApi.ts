@@ -11,8 +11,7 @@
  *   GET  /API/dcc/summary?clientId=…        → HubSummaryDTO
  *   GET  /API/dcc/certificates?clientId=…   → CertificateDTO[]
  *   GET  /API/dcc/clients                   → { id, name }[]      (solo admin)
- *   POST /API/dcc/certificates/approve      { ids: number[] }     (approvatore)
- *   POST /API/dcc/certificates/sign         { ids: number[] }     (solo admin)
+ *   POST /API/dcc/certificates/approve-sign { ids: number[] }     (approvatore: approva e firma)
  *   POST /API/dcc/certificates/effective    { ids: number[] }     (solo admin)
  *   POST /API/dcc/certificates/invalidate   { ids: number[] }     (solo admin)
  *   GET  /API/dcc/certificates/{id}/download?format=dccXml|dccPdf|reportPdf
@@ -80,11 +79,11 @@ export interface ActionOutcome {
 }
 
 /**
- * Azione di massa: approva, firma, rende effettivi o invalida. Il server lavora un
+ * Azione di massa: approva e firma, rende effettivi o invalida. Il server lavora un
  * certificato alla volta e risponde con l'esito di ognuno, motivo compreso.
  */
 export async function runCertificateAction(
-  action: "approve" | "sign" | "effective" | "invalidate",
+  action: "approve-sign" | "effective" | "invalidate",
   ids: number[],
   reason?: string,
 ): Promise<ActionOutcome[]> {

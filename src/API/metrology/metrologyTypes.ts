@@ -105,13 +105,15 @@ export type ServerCertificateStatus =
   | "SUPERSEDED_BY_CONFIG"
   | "INVALIDATED";
 
-/** Le transizioni che il server propone a chi guarda. */
+/**
+ * Le transizioni che il server propone a chi guarda. Un certificato interno si approva e firma in
+ * un solo passo della stessa persona (`APPROVE_SIGN`): chi lo autorizza e' chi lo firma.
+ */
 export type CertificateAction =
   | "ENTER"
   | "VERIFY"
   | "REJECT"
-  | "APPROVE"
-  | "SIGN"
+  | "APPROVE_SIGN"
   | "EFFECTIVE"
   | "INVALIDATE"
   | "REVISE";
