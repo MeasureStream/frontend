@@ -143,9 +143,11 @@ input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 input[type="number"] { -moz-appearance: textfield; }
 
-/* Caselle di selezione in verde marrs (accento della configurazione). */
+/* Caselle di selezione in verde marrs (accento della configurazione). L'indeterminato vale solo
+   per le caselle: un gruppo di radio senza scelta è «indeterminate» per il browser, e colorarlo
+   farebbe sembrare scelte tutte le risposte. */
 .form-check-input:checked,
-.form-check-input:indeterminate {
+.form-check-input[type="checkbox"]:indeterminate {
   background-color: var(--ms-marrs-green);
   border-color: var(--ms-marrs-green);
 }

@@ -41,6 +41,7 @@ import { useMetrologyProfile } from "../../API/metrology/useMetrologyProfile";
 import { useI18n } from "../../i18n/I18nContext";
 import type { TranslationKey } from "../../i18n/translations";
 import { CustomerSnapshotCard } from "./CustomerSnapshotCard";
+import { RecordedChecklist, VerificationChecklistPanel } from "./VerificationChecklistPanel";
 
 /** Le formule dei modelli della pipeline, nel dominio grezzo (LSB). */
 const MODEL_FORMULAS: Record<string, string> = {
@@ -267,19 +268,25 @@ function CertificateDetail({ id }: { id: number }) {
     };
   }, [pdfId]);
 
-  const run = async (work: () => Promise<CertificateDetailDTO>, done: TranslationKey) => {
+  /** Esegue un'azione sul certificato; vero se e' riuscita. */
+  const run = async (work: () => Promise<CertificateDetailDTO>, done: TranslationKey): Promise<boolean> => {
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
       fill(await work());
       setMessage(t(done));
+      return true;
     } catch (err) {
       setError(errorText(err, t("metrology.unreachable")));
+      return false;
     } finally {
       setBusy(false);
     }
   };
+
+  /* La verifica di un esterno passa dalla lista di controllo della ISO/IEC 17025 § 7.8. */
+  const [checklistOpen, setChecklistOpen] = useState(false);
 
   const ask = (prompt: TranslationKey): string | null => {
     const reason = window.prompt(t(prompt));
@@ -330,7 +337,7 @@ function CertificateDetail({ id }: { id: number }) {
     if (!certificate) return [];
     const all: { action: CertificateAction; label: TranslationKey; variant: string; onClick: () => void }[] = [
       { action: "ENTER", label: "certPage.action.save", variant: "primary", onClick: save },
-      { action: "VERIFY", label: "certPage.action.verify", variant: "success", onClick: () => run(() => verifyExternal(id), "certPage.verified") },
+      { action: "VERIFY", label: "certPage.action.verify", variant: "success", onClick: () => setChecklistOpen(true) },
       {
         action: "REJECT",
         label: "certPage.action.reject",
@@ -630,6 +637,13 @@ function CertificateDetail({ id }: { id: number }) {
             </div>
           </fieldset>
 
+          {checklistOpen && certificate.actions.allowed.includes("VERIFY") && (
+            <VerificationChecklistPanel
+              busy={busy}
+              onCancel={() => setChecklistOpen(false)}
+              onConfirm={(checklist) => run(() => verifyExternal(id, checklist), "certPage.verified").then((ok) => ok && setChecklistOpen(false))}
+            />
+          )}
           <div className="ms-tile rounded shadow-sm border-0 p-3 mb-3 d-flex flex-wrap gap-2 align-items-start">
             {actions.map((a) => {
               const blocked = certificate.actions.blocked[a.action];
@@ -657,6 +671,7 @@ function CertificateDetail({ id }: { id: number }) {
                   </li>
                 ))}
             </ul>
+            <RecordedChecklist certificate={certificate} />
             {certificate.fingerprint && <div className="text-muted font-monospace mt-2 text-break">{certificate.fingerprint}</div>}
             {certificate.invalidationReason && <div className="text-danger mt-2">{certificate.invalidationReason}</div>}
           </div>

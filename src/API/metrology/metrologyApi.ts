@@ -12,7 +12,10 @@ import type {
   CompanyBody,
   CompanyDTO,
   ItemDTO,
+  LabAssignmentDTO,
+  LabAssignRequest,
   LabCompanyDTO,
+  LabReturnRequest,
   MetrologyProfileDTO,
   MetrologyRoleType,
   ReferenceDTO,
@@ -21,6 +24,7 @@ import type {
   SessionDTO,
   SessionOpenRequest,
   CalibrationResultSummary,
+  VerificationChecklistRequest,
 } from "./metrologyTypes";
 import { csrfHeaders } from "../csrf";
 
@@ -91,6 +95,14 @@ export const resolveItem = (muExtendedId: number, sensorIndex: number) =>
 export const getItemDetail = (id: number) =>
   request<{ item: ItemDTO; certificates: CertificateDetailDTO[] }>(`${METROLOGY}/items/${id}`);
 
+/** Consegna tutta la MU a un laboratorio esterno; chiude le assegnazioni ai punti di controllo. */
+export const assignMuToLab = (body: LabAssignRequest) =>
+  request<LabAssignmentDTO>(`${METROLOGY}/items/lab-assignment`, json("POST", body));
+
+/** Il rientro dal laboratorio esterno: toglie l'affidamento e riapre i punti di controllo. */
+export const returnMuFromLab = (body: LabReturnRequest) =>
+  request<LabAssignmentDTO>(`${METROLOGY}/items/lab-return`, json("POST", body));
+
 /* ----------------------------------------------------------------- campioni */
 
 export const getReferences = () => request<ReferenceDTO[]>(`${METROLOGY}/references`);
@@ -129,8 +141,9 @@ export function uploadExternalCertificate(
 export const enterCertificateData = (id: number, data: CertificateDataRequest) =>
   request<CertificateDetailDTO>(`${DCC}/external/${id}/data`, json("PUT", data));
 
-export const verifyExternal = (id: number) =>
-  request<CertificateDetailDTO>(`${DCC}/external/${id}/verify`, { method: "POST" });
+/** La verifica a quattro occhi, con la lista di controllo della ISO/IEC 17025 § 7.8. */
+export const verifyExternal = (id: number, checklist: VerificationChecklistRequest) =>
+  request<CertificateDetailDTO>(`${DCC}/external/${id}/verify`, json("POST", checklist));
 
 export const rejectExternal = (id: number, reason: string) =>
   request<CertificateDetailDTO>(`${DCC}/external/${id}/reject`, json("POST", { reason }));

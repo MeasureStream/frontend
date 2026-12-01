@@ -19,6 +19,7 @@ import { useI18n } from "../../i18n/I18nContext";
 import type { TranslationKey } from "../../i18n/translations";
 import { QualityFlagBadges } from "./QualityFlagBadges";
 import { ItemQualityPanel } from "./ItemQualityPanel";
+import { LabAssignmentBar } from "./LabAssignmentBar";
 
 const STATE_PILL: Record<SensorCalibrationStatusDTO["state"], string> = {
   INSTANCE: "ms-pill ms-pill-applied",
@@ -70,6 +71,8 @@ export function SensorCalibrationPanel({ muId, muExtendedId }: Props) {
         <BsShieldCheck className="text-primary" /> {t("fieldCal.title")}
       </h4>
       <p className="text-muted small mb-3">{t("fieldCal.subtitle")}</p>
+
+      <LabAssignmentBar muExtendedId={muExtendedId} />
 
       {failed && <Alert variant="warning" className="py-2 small">{t("fieldCal.loadError")}</Alert>}
       {!rows && !failed && <Spinner animation="border" size="sm" />}

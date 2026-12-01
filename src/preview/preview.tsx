@@ -14,6 +14,9 @@
 import { CertificatePage } from "../pages/Certificates/CertificatePage";
 import { SessionDetailPage } from "../pages/Sessions/SessionDetailPage";
 import { ControlPointPage } from "../pages/ControlPoints/ControlPointPage";
+import { SensorCalibrationPanel } from "../components/Metrology/SensorCalibrationPanel";
+import { RecordedChecklist, VerificationChecklistPanel } from "../pages/Certificates/VerificationChecklistPanel";
+import type { CertificateDetailDTO } from "../API/metrology/metrologyTypes";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -328,6 +331,10 @@ const MOCK_CERTIFICATE = {
   calibrationDate: "2026-11-10", issueDate: "2026-11-12", validUntil: hoursAgo(-24 * 340), status: "VERIFIED", source: "PDF_MANUAL",
   conformity: "CONFORM", createdBy: "anna", createdAt: hoursAgo(72), enteredBy: "anna", enteredAt: hoursAgo(70), verifiedBy: "bruno", verifiedAt: hoursAgo(48),
   points: [], actions: { allowed: [], blocked: {} },
+  verificationChecklist: {
+    source: "MANUAL", by: "bruno", at: hoursAgo(48), notes: "Taratura in bagno termostatico: l'ambiente non influisce sui risultati.",
+    items: { dataMatch: "OK", method: "OK", conditions: "NOT_APPLICABLE", uncertainty: "OK", traceability: "OK", accreditation: "OK", authorization: "OK" },
+  },
   customer: {
     source: "COMPANY", companyId: 1, name: "Surgelati Esempio", legalName: "Surgelati Esempio S.p.A.", vatNumber: "12345678903", fiscalCode: "12345678903",
     address: "Via dell'Esempio 1", postalCode: "10121", city: "Torino", province: "TO", country: "IT", pec: "surgelati@pec.example.it", sdiCode: "ABC1234",
@@ -347,6 +354,27 @@ const MOCK_INTERNAL_SIGNED = {
   ...MOCK_INTERNAL_DRAFT, id: 12, status: "SIGNED", approvedBy: "bruno", approvedAt: SIGNED_AT, signedAt: SIGNED_AT,
   actions: { allowed: ["EFFECTIVE", "INVALIDATE"], blocked: {} },
 };
+/* Un esterno trascritto da anna, che bruno verifica con la lista di controllo (/certificati/13). */
+const MOCK_EXTERNAL_ENTERED = {
+  ...MOCK_CERTIFICATE, id: 13, number: "LAT-123/2026-B", status: "ENTERED", verifiedBy: null, verifiedAt: null, verificationChecklist: null,
+  actions: { allowed: ["VERIFY", "REJECT"], blocked: {} },
+};
+/* La sezione Taratura di due MU (/anteprima/taratura): la 0x00010001 è presso un laboratorio esterno, la 0x00010002 no. */
+const MOCK_ITEM = { requiresCalibration: true, status: "IN_SERVICE", createdAt: hoursAgo(900), modelName: "TemperatureSensorNTC" };
+const MOCK_ITEMS_AT_LAB = [
+  {
+    ...MOCK_ITEM, id: 7, muExtendedId: 65537, sensorIndex: 4, label: "0x00010001 · 4 · TemperatureSensorNTC",
+    assignedLabId: 2, assignedLabAt: hoursAgo(24 * 3), assignedLabNote: "Ordine 2026/118, rientro previsto il 12 dicembre", suspendedAssignments: 1,
+  },
+];
+const MOCK_ITEMS_HOME = [{ ...MOCK_ITEM, id: 8, muExtendedId: 65538, sensorIndex: 0, label: "0x00010002 · 0 · TemperatureSensorNTC", assignedLabId: null, suspendedAssignments: 0 }];
+const MOCK_CALIBRATIONS = [
+  {
+    sensorId: 41, sensorIndex: 4, modelName: "TemperatureSensorNTC", requiresCalibration: true, state: "INSTANCE", history: [],
+    current: { id: 1, certificateId: 9, certificateNumber: "LAT-123/2026", revision: 1, functionType: "certfit_steinhart_201", validFrom: hoursAgo(24 * 20), validUntil: hoursAgo(-24 * 340), calibratedMin: -20, calibratedMax: 40, receivedAt: hoursAgo(24 * 20) },
+    lastSample: { metric: "mean", timestamp: hoursAgo(1), windowEnd: hoursAgo(1), value: -18.42, converted: true, expandedU: 0.21, flagNames: ["NO_AGE"] },
+  },
+];
 const MOCK_LABS = [
   { id: 1, name: "Laboratorio interno", internal: true, recognized: true },
   { id: 2, name: "Laboratorio Esterno S.r.l.", accreditationBody: "ACCREDIA", accreditationNumber: "LAT n. 123", internal: false, recognized: false },
@@ -378,6 +406,7 @@ const METROLOGY_MOCKS: [RegExp, unknown][] = [
   [/\/API\/metrology\/companies$/, MOCK_COMPANIES],
   [/\/API\/metrology\/certificates\/11$/, MOCK_INTERNAL_DRAFT],
   [/\/API\/metrology\/certificates\/12$/, MOCK_INTERNAL_SIGNED],
+  [/\/API\/metrology\/certificates\/13$/, MOCK_EXTERNAL_ENTERED],
   [/\/API\/metrology\/certificates\/\d+$/, MOCK_CERTIFICATE],
   [/\/API\/metrology\/labs$/, MOCK_LABS],
   [/\/API\/metrology\/roles$/, MOCK_ROLES],
@@ -397,6 +426,10 @@ window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   const url =
     typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
   const path = url.split("?")[0] + (url.includes("/checks?") ? "?" : "");
+  const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } }));
+  if (/\/API\/metrology\/items\?muExtendedId=65537/.test(url)) return json(MOCK_ITEMS_AT_LAB);
+  if (/\/API\/metrology\/items\?muExtendedId=\d+/.test(url)) return json(MOCK_ITEMS_HOME);
+  if (/\/API\/measurementunits\/\d+\/calibrations/.test(url)) return json(MOCK_CALIBRATIONS);
   const mock = METROLOGY_MOCKS.find(([pattern]) => pattern.test(path));
   if (mock) {
     return Promise.resolve(new Response(JSON.stringify(mock[1]), { status: 200, headers: { "Content-Type": "application/json" } }));
@@ -421,8 +454,9 @@ createRoot(rootElement).render(
       {/* Ruolo dell'anteprima: "ADMIN" per vedere le schermate da laboratorio,
           "USER" per vederle come le vede il cliente. */}
       <AuthProvider initialRole="ADMIN">
-        {/* Si apre sulla panoramica; da lì si naviga come nell'app vera. */}
-        <MemoryRouter initialEntries={["/"]}>
+        {/* Si apre sulla panoramica, o sulla pagina di ?route= (per esempio
+            /ui/preview.html?route=/certificati/13); da lì si naviga come nell'app vera. */}
+        <MemoryRouter initialEntries={[new URLSearchParams(window.location.search).get("route") ?? "/"]}>
           {/* Utente finto: basta un `name` non vuoto perché la barra mostri le
               sezioni e i comandi personali invece del pulsante di accesso. */}
           <MyNavbar me={{ name: "Marco", loginUrl: "#", principal: null, xsrfToken: "", logoutUrl: "#" }} />
@@ -437,6 +471,27 @@ createRoot(rootElement).render(
             <Route path="/certificati/:id" element={<CertificatePage />} />
             <Route path="/tarature/:id" element={<SessionDetailPage />} />
             <Route path="/punti-di-controllo/:id" element={<ControlPointPage />} />
+            {/* La lista di controllo da compilare e, sotto, quella registrata in un certificato verificato. */}
+            <Route
+              path="/anteprima/lista"
+              element={
+                <div className="container py-4" style={{ maxWidth: 820 }}>
+                  <VerificationChecklistPanel busy={false} onConfirm={() => undefined} onCancel={() => undefined} />
+                  <div className="ms-tile rounded shadow-sm border-0 p-3 small">
+                    <RecordedChecklist certificate={MOCK_CERTIFICATE as unknown as CertificateDetailDTO} />
+                  </div>
+                </div>
+              }
+            />
+            <Route
+              path="/anteprima/taratura"
+              element={
+                <div className="container py-4">
+                  <SensorCalibrationPanel muId={1} muExtendedId={65537} />
+                  <SensorCalibrationPanel muId={2} muExtendedId={65538} />
+                </div>
+              }
+            />
           </Routes>
         </MemoryRouter>
       </AuthProvider>
