@@ -46,12 +46,12 @@ export function CertificatesTab({ certificates, isAdmin, onRefresh }: Props) {
   const visible = useMemo(() => filterCertificates(certificates, filters), [certificates, filters]);
   const selected = useMemo(() => visible.filter((row) => selectedIds.includes(row.id)), [visible, selectedIds]);
 
-  /* Una bozza interna si approva, un approvato si firma, un firmato o un esterno verificato
-     entra in vigore: le azioni di massa restano spente finche' la selezione non contiene
-     qualcosa di compatibile, cosi' non si promettono operazioni impossibili. Il server
-     ricontrolla comunque ruolo e quattro occhi riga per riga. */
-  const approvable = selected.some((row) => row.status === "draft" && row.kind === "INTERNAL");
-  const signable = selected.some((row) => row.status === "approved");
+  /* Una bozza interna (o un approvato del flusso in due passi di prima) si approva e firma in un
+     passo, un firmato o un esterno verificato entra in vigore: le azioni di massa restano spente
+     finche' la selezione non contiene qualcosa di compatibile, cosi' non si promettono
+     operazioni impossibili. Il server ricontrolla comunque ruolo, chiave e quattro occhi riga
+     per riga. */
+  const approvable = selected.some((row) => (row.status === "draft" && row.kind === "INTERNAL") || row.status === "approved");
   const effectivable = selected.some((row) => row.status === "signed" || row.status === "verified");
   /* Si invalida cio' che non lo e' gia': anche una bozza sbagliata si scarta cosi'. */
   const invalidable = selected.some((row) => row.status !== "invalidated" && row.status !== "superseded");
@@ -61,7 +61,7 @@ export function CertificatesTab({ certificates, isAdmin, onRefresh }: Props) {
 
   const toggleAll = (value: boolean) => setSelectedIds(value ? visible.map((row) => row.id) : []);
 
-  const runBulk = async (action: "approve" | "sign" | "effective" | "invalidate") => {
+  const runBulk = async (action: "approve-sign" | "effective" | "invalidate") => {
     let reason: string | undefined;
     if (action === "invalidate") {
       reason = window.prompt(t("certPage.invalidatePrompt")) ?? undefined;
@@ -74,16 +74,16 @@ export function CertificatesTab({ certificates, isAdmin, onRefresh }: Props) {
   };
 
   /**
-   * Azione primaria di riga. Firma ed entrata in vigore si fanno da qui; verificare una
-   * scadenza, gestire una non conformita' o aprire una bozza portano alla pagina del
-   * certificato, dove c'e' tutto il contesto.
+   * Azione primaria di riga. Approvazione e firma di un approvato rimasto dal flusso di prima ed
+   * entrata in vigore si fanno da qui; verificare una scadenza, gestire una non conformita' o
+   * aprire una bozza portano alla pagina del certificato, dove c'e' tutto il contesto.
    */
   const handlePrimary = async (action: PrimaryAction, row: CertificateDTO) => {
     const finish = (outcomes: { id: number; ok: boolean; error?: string | null }[]) => {
       setFailures(outcomes.filter((o) => !o.ok));
       onRefresh();
     };
-    if (action === "sign") return runCertificateAction("sign", [row.id]).then(finish);
+    if (action === "approveSign") return runCertificateAction("approve-sign", [row.id]).then(finish);
     if (action === "makeEffective") return runCertificateAction("effective", [row.id]).then(finish);
     if (row.rawStatus) navigate(`/certificati/${row.id}`);
   };
@@ -131,11 +131,8 @@ export function CertificatesTab({ certificates, isAdmin, onRefresh }: Props) {
 
           {isAdmin && (
             <>
-              <Button size="sm" variant="outline-success" disabled={!approvable} onClick={() => runBulk("approve")}>
-                {t("cert.bulk.approve")}
-              </Button>
-              <Button size="sm" variant="outline-success" disabled={!signable} onClick={() => runBulk("sign")}>
-                {t("cert.bulk.sign")}
+              <Button size="sm" variant="outline-success" disabled={!approvable} onClick={() => runBulk("approve-sign")}>
+                {t("cert.bulk.approveSign")}
               </Button>
               <Button size="sm" variant="outline-success" disabled={!effectivable} onClick={() => runBulk("effective")}>
                 {t("cert.bulk.effective")}

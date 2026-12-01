@@ -51,6 +51,46 @@ export interface ItemDTO {
   status: ItemStatus;
   createdAt: string;
   label: string;
+  /** Da quando è presso il laboratorio esterno, con la nota della consegna (V14). */
+  assignedLabAt?: string | null;
+  assignedLabNote?: string | null;
+  /** Quante assegnazioni ai punti di controllo si riapriranno al rientro. */
+  suspendedAssignments?: number;
+}
+
+/** Consegna di tutta la MU a un laboratorio esterno: i punti di controllo si sospendono. */
+export interface LabAssignRequest {
+  muExtendedId: number;
+  labId: number;
+  note?: string | null;
+  suspendControlPoints?: boolean;
+}
+
+export interface LabReturnRequest {
+  muExtendedId: number;
+  reopenControlPoints?: boolean;
+}
+
+export interface LabAssignmentDTO {
+  muExtendedId: number;
+  labId?: number | null;
+  labName?: string | null;
+  since?: string | null;
+  note?: string | null;
+  items: ItemDTO[];
+  /** I punti di controllo chiusi alla consegna, o riaperti al rientro. */
+  controlPoints: number[];
+  /** Al rientro, quelli che non si sono potuti riaprire. */
+  skipped: number[];
+}
+
+/** Le voci della lista di controllo della verifica di un esterno (ISO/IEC 17025 § 7.8). */
+export type ChecklistKey = "dataMatch" | "method" | "conditions" | "uncertainty" | "traceability" | "accreditation" | "authorization";
+export type ChecklistAnswer = "OK" | "NOT_APPLICABLE";
+
+export interface VerificationChecklistRequest {
+  items: Partial<Record<ChecklistKey, ChecklistAnswer>>;
+  notes?: string | null;
 }
 
 export type ReferenceStatus = "IN_SERVICE" | "IN_CALIBRATION" | "RETIRED";
@@ -105,13 +145,15 @@ export type ServerCertificateStatus =
   | "SUPERSEDED_BY_CONFIG"
   | "INVALIDATED";
 
-/** Le transizioni che il server propone a chi guarda. */
+/**
+ * Le transizioni che il server propone a chi guarda. Un certificato interno si approva e firma in
+ * un solo passo della stessa persona (`APPROVE_SIGN`): chi lo autorizza e' chi lo firma.
+ */
 export type CertificateAction =
   | "ENTER"
   | "VERIFY"
   | "REJECT"
-  | "APPROVE"
-  | "SIGN"
+  | "APPROVE_SIGN"
   | "EFFECTIVE"
   | "INVALIDATE"
   | "REVISE";
@@ -196,6 +238,15 @@ export interface CertificateDetailDTO {
   actions: { allowed: CertificateAction[]; blocked: Partial<Record<CertificateAction, string>> };
   /** Il cliente copiato all'emissione: non segue le modifiche dell'anagrafica. */
   customer?: CustomerSnapshotDTO | null;
+  /** La lista di controllo registrata alla verifica di un esterno (V14), o la firma che la sostituisce. */
+  verificationChecklist?: {
+    source: "MANUAL" | "RECOGNIZED_LAB";
+    items?: Partial<Record<ChecklistKey, ChecklistAnswer>>;
+    notes?: string | null;
+    by?: string;
+    at?: string;
+    reason?: string;
+  } | null;
 }
 
 /**
